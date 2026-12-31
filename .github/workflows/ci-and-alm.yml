@@ -1,0 +1,56 @@
+name: ProcureFlow CI & Power Platform ALM
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  validate-and-test:
+    name: API Integration Tests & Solution Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run unit and integration test suite
+        run: npm test
+
+      - name: Validate Power Platform unpacked solution artifacts
+        run: npm run validate:solution
+
+  power-platform-pack-and-deploy:
+    name: Power Platform Solution Pack (ALM Gate)
+    needs: validate-and-test
+    runs-on: windows-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.POWER_PLATFORM_ENV_URL != ''
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Power Platform Tools (pac)
+        uses: microsoft/powerplatform-actions/actions-install@v1
+
+      - name: Pack Canvas App and Managed Solution
+        uses: microsoft/powerplatform-actions/pack-solution@v1
+        with:
+          solution-folder: power-platform/solution/src
+          solution-file: out/ProcureFlowGovernance_managed.zip
+          solution-type: Managed
+
+      - name: Deploy Managed Solution to Test Environment
+        uses: microsoft/powerplatform-actions/import-solution@v1
+        with:
+          environment-url: ${{ vars.POWER_PLATFORM_ENV_URL }}
+          app-id: ${{ secrets.POWER_PLATFORM_APP_ID }}
+          client-secret: ${{ secrets.POWER_PLATFORM_CLIENT_SECRET }}
+          tenant-id: ${{ secrets.POWER_PLATFORM_TENANT_ID }}
+          solution-file: out/ProcureFlowGovernance_managed.zip
+          activate-plugins: true
+          publish-changes: true

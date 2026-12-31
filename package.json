@@ -1,0 +1,24 @@
+{
+  "name": "procureflow-power-platform",
+  "version": "1.0.0",
+  "description": "Enterprise Purchase & Vendor Onboarding Platform combining Power Apps (Canvas), Power Automate Cloud Flows, Custom Connector (OpenAPI 2.0), OAuth2/JWT API Integration, and Git ALM.",
+  "type": "module",
+  "scripts": {
+    "start": "node backend/src/server.mjs",
+    "test": "node --test backend/test/*.test.mjs",
+    "validate:solution": "node scripts/validate-solution.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "power-apps",
+    "power-automate",
+    "power-platform",
+    "alm",
+    "oauth2",
+    "openapi",
+    "enterprise-architecture"
+  ],
+  "license": "MIT"
+}
