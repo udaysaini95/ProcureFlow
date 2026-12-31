@@ -550,9 +550,31 @@ export function createAppServer({ dataPath } = {}) {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  const port = Number(process.env.PORT || 3000);
-  const server = createAppServer();
-  server.listen(port, () => {
-    console.log(`ProcureFlow API & Workbench running at http://localhost:${port}`);
-  });
+  const hasExplicitPort = Boolean(process.env.PORT);
+  const startPort = Number(process.env.PORT || 3000);
+  const maxFallbackPort = 3020;
+
+  const listenWithFallback = (portToTry) => {
+    const server = createAppServer();
+    server.once('error', (err) => {
+      if (err.code === 'EADDRINUSE' && !hasExplicitPort) {
+        const nextPort = portToTry < maxFallbackPort ? portToTry + 1 : 0;
+        console.warn(`Port ${portToTry} is in use; trying ${nextPort === 0 ? 'an available port' : `port ${nextPort}`}...`);
+        listenWithFallback(nextPort);
+        return;
+      }
+      if (err.code === 'EADDRINUSE') {
+        console.error(`Port ${portToTry} is already in use. Choose another port via $env:PORT=3050; npm start`);
+        process.exit(1);
+      }
+      throw err;
+    });
+    server.listen(portToTry, () => {
+      const addr = server.address();
+      const activePort = typeof addr === 'object' && addr ? addr.port : portToTry;
+      console.log(`ProcureFlow API & Workbench running at http://localhost:${activePort}`);
+    });
+  };
+
+  listenWithFallback(startPort);
 }
