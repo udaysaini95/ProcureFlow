@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProcureFlow — Power Apps & Power Automate Governance Workbench</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">PF</div>
+      <div>
+        <h1>ProcureFlow Governance</h1>
+        <p class="subtitle">Power Apps Canvas + Power Automate Flows + OAuth2 Custom Connector</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <label class="persona-picker">
+        <span>Active Persona</span>
+        <select id="personaSelect">
+          <option value="priya.nair@contoso-ops.internal|power-apps-canvas-client|canvas-secret-demo-2026">Priya Nair (Requester — Canvas Client)</option>
+          <option value="alex.chen@contoso-ops.internal|power-automate-flow-spn|pa-secret-demo-2026">Alex Chen (Sec Manager — Flow SPN)</option>
+          <option value="finance-controller@contoso-ops.internal|finance-approver-client|finance-secret-demo-2026">Finance Controller (Approver)</option>
+          <option value="vp-ops@contoso-ops.internal|power-automate-flow-spn|pa-secret-demo-2026">VP Operations (Executive Approver)</option>
+        </select>
+      </label>
+      <div class="auth-pill" id="authStatusPill">Authenticating...</div>
+    </div>
+  </header>
+
+  <nav class="nav-tabs" aria-label="Workbench Views">
+    <button class="tab-btn active" data-tab="canvas">Power Apps Canvas Runtime</button>
+    <button class="tab-btn" data-tab="flows">Power Automate Flow Runs (<span id="flowRunBadge">0</span>)</button>
+    <button class="tab-btn" data-tab="inspector">API &amp; OAuth2 Inspector (<span id="apiLogBadge">0</span>)</button>
+    <button class="tab-btn" data-tab="audit">Audit &amp; Cost Centers</button>
+  </nav>
+
+  <main class="container">
+    <div id="toastBanner" class="toast hidden" role="status"></div>
+
+    <!-- TAB 1: CANVAS APP RUNTIME -->
+    <section id="tab-canvas" class="tab-panel active">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="workspace-grid">
+        <!-- Left column: Dashboard Gallery -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Requests Gallery (DashboardScreen.fx.yaml)</h2>
+              <span class="fx-chip">ClearCollect(colRequests, ProcureFlowAPI.ListRequests())</span>
+            </div>
+            <button id="btnRunReconcile" class="btn btn-purple" title="Simulates DailyERPReconciliation.json">
+              Run ERP Sync Flow
+            </button>
+          </div>
+
+          <div class="filter-bar">
+            <input id="searchInput" type="search" placeholder="Search ID, title, vendor, or requester..." />
+            <select id="statusFilter">
+              <option value="ALL">All Statuses</option>
+              <option value="PENDING_APPROVAL">PENDING_APPROVAL</option>
+              <option value="APPROVED">APPROVED</option>
+              <option value="SYNCED_TO_ERP">SYNCED_TO_ERP</option>
+              <option value="REJECTED">REJECTED</option>
+            </select>
+          </div>
+
+          <div id="requestsList" class="request-list"></div>
+        </div>
+
+        <!-- Right column: New Request Form + Selected Detail -->
+        <div class="right-stack">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>New Request (NewRequestScreen.fx.yaml)</h2>
+                <span class="fx-chip">ProcureFlow-SubmitRequestandValidate.Run(...)</span>
+              </div>
+              <button id="btnResetIdempotency" class="btn btn-ghost" title="Generate new Idempotency-Key GUID">New Key</button>
+            </div>
+
+            <form id="newRequestForm" class="form-grid">
+              <label>
+                Request Title
+                <input name="title" required value="Snyk Container Security Pro" />
+              </label>
+              <label>
+                Category
+                <select name="category">
+                  <option value="SaaS License">SaaS License</option>
+                  <option value="Cloud Infrastructure">Cloud Infrastructure</option>
+                  <option value="Hardware">Hardware</option>
+                  <option value="Consulting">Consulting</option>
+                </select>
+              </label>
+              <label>
+                Vendor Name
+                <input name="vendorName" required value="Snyk Ltd." />
+              </label>
+              <label>
+                Vendor Billing Email
+                <input name="vendorEmail" type="email" required value="billing@snyk.io" />
+              </label>
+              <label>
+                Cost Center
+                <select name="costCenter" id="costCenterSelect"></select>
+              </label>
+              <label>
+                Amount (USD)
+                <input name="amount" type="number" step="0.01" min="1" required value="1850" />
+              </label>
+              <label class="full">
+                Business Justification
+                <textarea name="justification" rows="2" required>Automated vulnerability scanning for Kubernetes CI/CD pipelines.</textarea>
+              </label>
+              <div class="toggles full">
+                <label class="checkbox-label">
+                  <input type="checkbox" name="isNewVendor" /> New Vendor Onboarding (+30 risk)
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" name="hasSecurityReview" checked /> SOC2 / Security Reviewed
+                </label>
+              </div>
+              <div class="form-actions full">
+                <button type="button" id="btnPreviewRisk" class="btn btn-outline">Preview Risk &amp; Tier</button>
+                <button type="submit" class="btn btn-primary">Submit &amp; Trigger Flow</button>
+              </div>
+              <div class="idempotency-note full">
+                Idempotency-Key: <code id="idempotencyKeyDisplay"></code> (Re-submit same payload to test 0-duplicate replay!)
+              </div>
+            </form>
+            <div id="validationPreviewBox" class="preview-box hidden"></div>
+          </div>
+
+          <div class="card" id="detailCard">
+            <div class="card-header">
+              <div>
+                <h2>Request Detail &amp; Approvals</h2>
+                <span class="fx-chip">ApprovalsScreen + RequestDetailScreen</span>
+              </div>
+            </div>
+            <div id="requestDetailBody" class="detail-empty">
+              Select a request from the gallery to inspect its approval chain, risk score, correlation ID, and approve/reject controls.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: POWER AUTOMATE FLOW RUNS -->
+    <section id="tab-flows" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Power Automate Cloud Flow Execution History</h2>
+            <p class="muted">Live execution traces mapped directly to <code>power-platform/solution/src/Workflows/*.json</code></p>
+          </div>
+        </div>
+        <div id="flowRunsContainer" class="flow-runs-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: API & AUTH INSPECTOR -->
+    <section id="tab-inspector" class="tab-panel">
+      <div class="inspector-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>Active OAuth2 JWT Token (HS256)</h2>
+            <button id="btnRefreshJwt" class="btn btn-outline">Re-issue Token</button>
+          </div>
+          <p class="muted">Issued via <code>POST /oauth/token</code> (<code>grant_type=client_credentials</code>). Used by Power Automate &amp; Custom Connector.</p>
+          <pre id="jwtDecodedBox" class="code-box"></pre>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Live HTTP Data Exchange Log</h2>
+            <button id="btnClearApiLogs" class="btn btn-ghost">Clear</button>
+          </div>
+          <div id="apiExchangeLogs" class="exchange-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AUDIT & COST CENTERS -->
+    <section id="tab-audit" class="tab-panel">
+      <div class="inspector-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>Cost Center Budgets (Live Commitments)</h2>
+          </div>
+          <div id="costCentersTable"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2>Immutable Governance Audit Trail</h2>
+          </div>
+          <div id="auditLogsList" class="audit-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
