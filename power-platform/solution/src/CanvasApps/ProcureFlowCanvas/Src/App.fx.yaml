@@ -1,0 +1,19 @@
+App As appinfo:
+    BackEnabled: =true
+    Formulas: |-
+        =nfThemePrimary = ColorValue("#0F6CBD");
+        nfThemeSurface = ColorValue("#FFFFFF");
+        nfThemeCanvas = ColorValue("#F3F6FA");
+        nfAutoApproveLimit = 500;
+        nfManagerApproveLimit = 5000;
+        nfCurrentUserEmail = User().Email;
+    OnStart: |-
+        =Set(varIsLoading, true);
+        Set(varStatusFilter, "ALL");
+        Set(varSearchText, "");
+        Concurrent(
+            ClearCollect(colCostCenters, ProcureFlowAPI.GetCostCenters().items),
+            ClearCollect(colRequests, ProcureFlowAPI.ListRequests({limit: 50}).items)
+        );
+        Set(varIsLoading, false);
+    Theme: =PowerAppsTheme

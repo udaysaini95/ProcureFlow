@@ -1,0 +1,37 @@
+<ImportExportXml version="9.2.26011.100" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="PowerPlatformALM" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <SolutionManifest>
+    <UniqueName>ProcureFlowGovernance</UniqueName>
+    <LocalizedNames>
+      <LocalizedName description="ProcureFlow Enterprise Governance" languagecode="1033" />
+    </LocalizedNames>
+    <Descriptions>
+      <Description description="Enterprise purchase request, vendor onboarding, tiered approval workflows, and ERP webhook synchronization built with Canvas Power Apps, Power Automate Cloud Flows, and an OAuth2 Custom Connector." languagecode="1033" />
+    </Descriptions>
+    <Version>1.0.0.0</Version>
+    <Managed>0</Managed>
+    <Publisher>
+      <UniqueName>procureflowops</UniqueName>
+      <LocalizedNames>
+        <LocalizedName description="ProcureFlow Engineering" languagecode="1033" />
+      </LocalizedNames>
+      <Descriptions>
+        <Description description="Internal Enterprise Automation &amp; Platform Engineering" languagecode="1033" />
+      </Descriptions>
+      <EMailAddress>platform-ops@contoso-ops.internal</EMailAddress>
+      <CustomizationPrefix>pf</CustomizationPrefix>
+      <CustomizationOptionValuePrefix>84200</CustomizationOptionValuePrefix>
+      <Addresses />
+    </Publisher>
+    <RootComponents>
+      <RootComponent type="300" schemaName="pf_procureflowcanvas_8a41c" behavior="0" />
+      <RootComponent type="29" id="{a1b2c3d4-1111-4000-8000-000000000101}" behavior="0" />
+      <RootComponent type="29" id="{a1b2c3d4-2222-4000-8000-000000000102}" behavior="0" />
+      <RootComponent type="29" id="{a1b2c3d4-3333-4000-8000-000000000103}" behavior="0" />
+      <RootComponent type="372" id="{c4d5e6f7-4444-4000-8000-000000000201}" schemaName="pf_ProcureFlowAPI" behavior="0" />
+      <RootComponent type="380" schemaName="pf_ApiBaseUrl" behavior="0" />
+      <RootComponent type="380" schemaName="pf_AutoApproveLimit" behavior="0" />
+      <RootComponent type="380" schemaName="pf_VpApprovalLimit" behavior="0" />
+    </RootComponents>
+    <MissingDependencies />
+  </SolutionManifest>
+</ImportExportXml>

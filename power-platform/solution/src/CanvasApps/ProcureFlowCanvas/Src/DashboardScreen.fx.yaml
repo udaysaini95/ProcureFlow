@@ -1,0 +1,84 @@
+DashboardScreen As screen:
+    Fill: =nfThemeCanvas
+
+    conHeader As groupContainer.horizontalAutoLayoutContainer:
+        Fill: =nfThemePrimary
+        Height: =68
+        Width: =Parent.Width
+
+        lblAppTitle As label:
+            Color: =Color.White
+            FontWeight: =FontWeight.Semibold
+            Size: =18
+            Text: ="ProcureFlow Governance"
+
+        btnNewRequest As button:
+            Fill: =Color.White
+            Color: =nfThemePrimary
+            OnSelect: =Navigate(NewRequestScreen, ScreenTransition.Cover)
+            Text: ="+ New Request"
+
+        btnApprovalQueue As button:
+            Fill: =ColorValue("#0B5394")
+            Color: =Color.White
+            OnSelect: =Navigate(ApprovalsScreen, ScreenTransition.Fade)
+            Text: ="Approvals (" & CountRows(Filter(colRequests, status = "PENDING_APPROVAL")) & ")"
+
+    conKpiStrip As groupContainer.horizontalAutoLayoutContainer:
+        Height: =96
+        Width: =Parent.Width - 48
+        X: =24
+        Y: =88
+
+        lblKpiTotalSpend As label:
+            Text: ="Total Requested: " & Text(Sum(colRequests, amount), "$#,##0.00")
+
+        lblKpiPendingCount As label:
+            Text: ="Pending Approvals: " & CountRows(Filter(colRequests, status = "PENDING_APPROVAL"))
+
+        lblKpiSyncedCount As label:
+            Text: ="Synced to ERP: " & CountRows(Filter(colRequests, status = "SYNCED_TO_ERP"))
+
+    txtSearchRequests As text:
+        HintText: ="Search title, vendor, or request ID..."
+        OnChange: =Set(varSearchText, Self.Text)
+        Width: =420
+        X: =24
+        Y: =200
+
+    ddStatusFilter As dropdown:
+        Items: =["ALL", "PENDING_APPROVAL", "APPROVED", "SYNCED_TO_ERP", "REJECTED"]
+        OnChange: =Set(varStatusFilter, Self.Selected.Value)
+        Width: =240
+        X: =464
+        Y: =200
+
+    galRequests As gallery.galleryVertical:
+        Height: =Parent.Height - 280
+        Items: |-
+            =Filter(
+                colRequests,
+                (varStatusFilter = "ALL" || status = varStatusFilter) &&
+                (IsBlank(varSearchText) ||
+                 varSearchText in title ||
+                 varSearchText in vendorName ||
+                 varSearchText in id)
+            )
+        OnSelect: =Navigate(RequestDetailScreen, ScreenTransition.Cover, {selectedRequest: ThisItem})
+        Width: =Parent.Width - 48
+        X: =24
+        Y: =256
+
+        lblRowTitle As label:
+            FontWeight: =FontWeight.Semibold
+            Text: =ThisItem.id & " — " & ThisItem.title
+
+        lblRowVendor As label:
+            Text: =ThisItem.vendorName & " • " & ThisItem.costCenter
+
+        lblRowAmount As label:
+            FontWeight: =FontWeight.Bold
+            Text: =Text(ThisItem.amount, "$#,##0.00")
+
+        lblRowStatus As label:
+            Text: =ThisItem.status & " (" & ThisItem.riskLevel & " RISK)"

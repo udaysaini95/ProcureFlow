@@ -1,0 +1,45 @@
+RequestDetailScreen As screen:
+    Fill: =nfThemeCanvas
+
+    btnReturn As button:
+        OnSelect: =Back()
+        Text: ="< Back"
+        X: =24
+        Y: =20
+
+    lblReqHeader As label:
+        FontWeight: =FontWeight.Bold
+        Size: =18
+        Text: =selectedRequest.id & " — " & selectedRequest.title
+        X: =24
+        Y: =72
+
+    lblReqMeta As label:
+        Text: |-
+            ="Vendor: " & selectedRequest.vendorName &
+            " | Cost Center: " & selectedRequest.costCenter &
+            " | Tier: " & selectedRequest.approvalTier &
+            " | Status: " & selectedRequest.status
+        X: =24
+        Y: =118
+
+    lblErpBadge As label:
+        FontWeight: =FontWeight.Semibold
+        Text: =If(IsBlank(selectedRequest.erpPoNumber), "ERP Sync: Pending Approval / Next Batch", "ERP PO Number: " & selectedRequest.erpPoNumber)
+        X: =24
+        Y: =160
+
+    lblCorrelation As label:
+        Text: ="Correlation Trace ID: " & selectedRequest.correlationId
+        X: =24
+        Y: =196
+
+    galApprovalHistory As gallery.galleryVertical:
+        Height: =320
+        Items: =selectedRequest.approvals
+        Width: =Parent.Width - 48
+        X: =24
+        Y: =248
+
+        lblApprovalStep As label:
+            Text: =ThisItem.approverEmail & " — " & ThisItem.decision & " (" & ThisItem.comment & ")"

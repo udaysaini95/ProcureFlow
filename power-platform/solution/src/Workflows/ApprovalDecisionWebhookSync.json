@@ -1,0 +1,177 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_teams": {
+        "runtimeSource": "invoker",
+        "connection": {
+          "connectionReferenceLogicalName": "pf_shared_teams"
+        },
+        "api": {
+          "name": "shared_teams"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "pf_ApiBaseUrl": {
+          "defaultValue": "http://localhost:3000",
+          "type": "String",
+          "metadata": {
+            "schemaName": "pf_ApiBaseUrl"
+          }
+        },
+        "pf_ConnectorApiKey": {
+          "defaultValue": "",
+          "type": "SecureString"
+        }
+      },
+      "triggers": {
+        "When_an_approval_decision_webhook_arrives": {
+          "type": "Request",
+          "kind": "Http",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string" },
+                "decision": { "type": "string", "enum": ["APPROVED", "REJECTED"] },
+                "approverEmail": { "type": "string" },
+                "comment": { "type": "string" },
+                "correlationId": { "type": "string" }
+              },
+              "required": ["requestId", "decision", "approverEmail"]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Compose_CorrelationId": {
+          "runAfter": {},
+          "type": "Compose",
+          "inputs": "@coalesce(triggerBody()?['correlationId'], concat('pf-dec-', workflow()?['run']?['name']))"
+        },
+        "Scope_Try_Persist_Decision": {
+          "runAfter": {
+            "Compose_CorrelationId": ["Succeeded"]
+          },
+          "type": "Scope",
+          "actions": {
+            "HTTP_Post_Decision": {
+              "type": "Http",
+              "inputs": {
+                "method": "POST",
+                "uri": "@{parameters('pf_ApiBaseUrl')}/api/v1/requests/@{encodeUriComponent(triggerBody()?['requestId'])}/decide",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "X-API-Key": "@parameters('pf_ConnectorApiKey')",
+                  "X-Correlation-ID": "@outputs('Compose_CorrelationId')"
+                },
+                "body": {
+                  "decision": "@triggerBody()?['decision']",
+                  "approverEmail": "@triggerBody()?['approverEmail']",
+                  "comment": "@coalesce(triggerBody()?['comment'], 'Actioned via Power Automate Approval Webhook')"
+                },
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 3,
+                  "interval": "PT5S"
+                }
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": ["inputs"]
+                }
+              }
+            },
+            "Condition_Is_Fully_Approved": {
+              "runAfter": {
+                "HTTP_Post_Decision": ["Succeeded"]
+              },
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@body('HTTP_Post_Decision')?['request']?['status']",
+                  "APPROVED"
+                ]
+              },
+              "actions": {
+                "HTTP_Trigger_Immediate_ERP_Sync": {
+                  "type": "Http",
+                  "inputs": {
+                    "method": "POST",
+                    "uri": "@{parameters('pf_ApiBaseUrl')}/api/v1/flows/reconcile",
+                    "headers": {
+                      "X-API-Key": "@parameters('pf_ConnectorApiKey')",
+                      "X-Correlation-ID": "@outputs('Compose_CorrelationId')"
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Teams_Notify_Decision_Progress": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_teams",
+                        "operationId": "PostMessageToConversation",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+                      },
+                      "parameters": {
+                        "poster": "Flow bot",
+                        "location": "Chat with Flow bot",
+                        "body/recipient": "@body('HTTP_Post_Decision')?['request']?['requesterEmail']",
+                        "body/messageBody": "Request @{triggerBody()?['requestId']} updated by @{triggerBody()?['approverEmail']} -> @{body('HTTP_Post_Decision')?['request']?['status']}"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Scope_Catch_Decision_Conflict": {
+          "runAfter": {
+            "Scope_Try_Persist_Decision": ["Failed"]
+          },
+          "type": "Scope",
+          "actions": {
+            "Respond_Conflict_Error": {
+              "type": "Response",
+              "kind": "Http",
+              "inputs": {
+                "statusCode": 409,
+                "body": {
+                  "error": "Decision transition rejected (check Separation of Duties or current status).",
+                  "correlationId": "@outputs('Compose_CorrelationId')"
+                }
+              }
+            }
+          }
+        },
+        "Respond_Decision_Synced": {
+          "runAfter": {
+            "Scope_Try_Persist_Decision": ["Succeeded"]
+          },
+          "type": "Response",
+          "kind": "Http",
+          "inputs": {
+            "statusCode": 200,
+            "body": "@body('HTTP_Post_Decision')"
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

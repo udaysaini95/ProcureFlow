@@ -1,0 +1,21 @@
+{
+  "pf_shared_procureflowapi": {
+    "connectionRef": {
+      "id": "/providers/Microsoft.PowerApps/apis/pf_ProcureFlowAPI",
+      "displayName": "ProcureFlow Integration API",
+      "apiTier": "Custom"
+    },
+    "datasets": {},
+    "dataSources": ["ProcureFlowAPI"],
+    "dependencies": {}
+  },
+  "pf_submitrequestflow": {
+    "connectionRef": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+      "displayName": "Logic flows",
+      "apiTier": "Standard"
+    },
+    "dataSources": ["ProcureFlow-SubmitRequestandValidate"],
+    "dependencies": {}
+  }
+}

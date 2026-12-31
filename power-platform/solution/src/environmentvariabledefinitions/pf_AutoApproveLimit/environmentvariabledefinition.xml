@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="pf_AutoApproveLimit">
+  <defaultvalue>500</defaultvalue>
+  <description default="Maximum USD amount eligible for automated low-risk approval without manager sign-off.">
+    <label description="Maximum USD amount eligible for automated approval." languagecode="1033" />
+  </description>
+  <displayname default="Auto-Approve Spend Limit (USD)">
+    <label description="Auto-Approve Spend Limit (USD)" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>1</isrequired>
+  <type>100000001</type>
+</environmentvariabledefinition>

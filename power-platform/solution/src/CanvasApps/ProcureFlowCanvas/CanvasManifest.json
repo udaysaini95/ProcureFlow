@@ -1,0 +1,34 @@
+{
+  "FormatVersion": "0.24",
+  "Header": {
+    "DocVersion": "1.340",
+    "MinVersionToLoad": "1.331",
+    "MSAppStructureVersion": "2.0"
+  },
+  "Properties": {
+    "AppCreationSource": "AppFromScratch",
+    "AppDescription": "ProcureFlow Canvas App for enterprise purchase requests, vendor risk preview, and tiered approvals.",
+    "AppName": "ProcureFlowCanvas",
+    "BackgroundColor": "RGBA(243, 246, 250, 1)",
+    "DocumentLayoutHeight": 768,
+    "DocumentLayoutWidth": 1366,
+    "DocumentLayoutOrientation": "landscape",
+    "DocumentLayoutScaleToFit": true,
+    "DocumentLayoutMaintainAspectRatio": true,
+    "EnableNavigateBack": true
+  },
+  "PublishInfo": {
+    "AppName": "ProcureFlowCanvas",
+    "BackgroundColor": "RGBA(15, 108, 189, 1)",
+    "IconName": "Document",
+    "PublishDataLocally": false,
+    "PublishResourcesLocally": false,
+    "PublishTarget": "player"
+  },
+  "ScreenOrder": [
+    "DashboardScreen",
+    "NewRequestScreen",
+    "ApprovalsScreen",
+    "RequestDetailScreen"
+  ]
+}

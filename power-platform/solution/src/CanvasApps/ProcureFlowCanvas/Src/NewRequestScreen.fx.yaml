@@ -1,0 +1,125 @@
+NewRequestScreen As screen:
+    Fill: =nfThemeCanvas
+    OnVisible: |-
+        =Set(varIdempotencyKey, Text(GUID()));
+        Set(varValidationPreview, Blank());
+
+    lblPageHeading As label:
+        FontWeight: =FontWeight.Bold
+        Size: =18
+        Text: ="Submit Purchase / Vendor Request"
+        X: =32
+        Y: =24
+
+    txtTitle As text:
+        HintText: ="e.g., Datadog APM Pro Seats"
+        X: =32
+        Y: =80
+
+    txtVendorName As text:
+        HintText: ="Vendor legal name"
+        X: =32
+        Y: =136
+
+    txtVendorEmail As text:
+        HintText: ="vendor-billing@example.com"
+        X: =32
+        Y: =192
+
+    ddCategory As dropdown:
+        Items: =["SaaS License", "Cloud Infrastructure", "Hardware", "Consulting"]
+        X: =32
+        Y: =248
+
+    ddCostCenter As dropdown:
+        Items: =colCostCenters
+        DefaultSelectedItems: =First(colCostCenters)
+        X: =32
+        Y: =304
+
+    txtAmount As text:
+        Format: =TextFormat.Number
+        HintText: ="Amount (USD)"
+        X: =32
+        Y: =360
+
+    tglIsNewVendor As toggleSwitch:
+        Default: =false
+        TrueText: ="New Vendor Onboarding"
+        FalseText: ="Existing Approved Vendor"
+        X: =32
+        Y: =416
+
+    tglHasSecurityReview As toggleSwitch:
+        Default: =true
+        TrueText: ="SOC2 / Security Reviewed"
+        FalseText: ="Pending Security Review"
+        X: =280
+        Y: =416
+
+    txtJustification As text:
+        HintText: ="Business justification (min 10 characters)"
+        Mode: =TextMode.MultiLine
+        X: =32
+        Y: =472
+
+    btnPreviewRisk As button:
+        OnSelect: |-
+            =IfError(
+                Set(
+                    varValidationPreview,
+                    ProcureFlowAPI.ValidateRequest({
+                        title: txtTitle.Text,
+                        vendorName: txtVendorName.Text,
+                        vendorEmail: txtVendorEmail.Text,
+                        category: ddCategory.Selected.Value,
+                        costCenter: ddCostCenter.Selected.code,
+                        requesterEmail: nfCurrentUserEmail,
+                        amount: Value(txtAmount.Text),
+                        justification: txtJustification.Text,
+                        isNewVendor: tglIsNewVendor.Value,
+                        hasSecurityReview: tglHasSecurityReview.Value
+                    })
+                ),
+                Notify(FirstError.Message, NotificationType.Warning)
+            )
+        Text: ="Preview Risk & Approval Tier"
+        X: =32
+        Y: =560
+
+    btnSubmitRequest As button:
+        DisplayMode: |-
+            =If(
+                IsBlank(txtTitle.Text) || IsBlank(txtVendorName.Text) || Value(txtAmount.Text) <= 0,
+                DisplayMode.Disabled,
+                DisplayMode.Edit
+            )
+        Fill: =nfThemePrimary
+        Color: =Color.White
+        OnSelect: |-
+            =Set(varSubmitting, true);
+            IfError(
+                Set(
+                    varFlowResult,
+                    'ProcureFlow-SubmitRequestandValidate'.Run(
+                        txtTitle.Text,
+                        txtVendorName.Text,
+                        txtVendorEmail.Text,
+                        ddCategory.Selected.Value,
+                        ddCostCenter.Selected.code,
+                        nfCurrentUserEmail,
+                        Value(txtAmount.Text),
+                        txtJustification.Text,
+                        tglIsNewVendor.Value,
+                        tglHasSecurityReview.Value
+                    )
+                );
+                ClearCollect(colRequests, ProcureFlowAPI.ListRequests({limit: 50}).items);
+                Notify("Request submitted via Power Automate (Correlation ID: " & varFlowResult.correlationId & ")", NotificationType.Success);
+                Navigate(DashboardScreen, ScreenTransition.Cover),
+                Notify("Submission failed: " & FirstError.Message, NotificationType.Error)
+            );
+            Set(varSubmitting, false)
+        Text: ="Submit & Trigger Approval Flow"
+        X: =280
+        Y: =560

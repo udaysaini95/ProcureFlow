@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="pf_ApiBaseUrl">
+  <defaultvalue>http://localhost:3000</defaultvalue>
+  <description default="Environment-specific base URL for the ProcureFlow REST API (overridden per Dev/Test/Prod deployment settings).">
+    <label description="Environment-specific base URL for the ProcureFlow REST API." languagecode="1033" />
+  </description>
+  <displayname default="ProcureFlow API Base URL">
+    <label description="ProcureFlow API Base URL" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>1</isrequired>
+  <type>100000000</type>
+</environmentvariabledefinition>

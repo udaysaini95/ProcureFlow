@@ -1,0 +1,65 @@
+ApprovalsScreen As screen:
+    Fill: =nfThemeCanvas
+
+    lblHeader As label:
+        FontWeight: =FontWeight.Bold
+        Size: =18
+        Text: ="Pending Approval Queue"
+        X: =24
+        Y: =20
+
+    btnBackDash As button:
+        OnSelect: =Navigate(DashboardScreen, ScreenTransition.UnCover)
+        Text: ="Back to Dashboard"
+        X: =Parent.Width - 200
+        Y: =20
+
+    galPendingApprovals As gallery.galleryVertical:
+        Height: =Parent.Height - 100
+        Items: =Filter(colRequests, status = "PENDING_APPROVAL")
+        Width: =Parent.Width - 48
+        X: =24
+        Y: =76
+
+        lblItemSummary As label:
+            FontWeight: =FontWeight.Semibold
+            Text: =ThisItem.id & " | " & ThisItem.title & " (" & Text(ThisItem.amount, "$#,##0.00") & ")"
+
+        lblSodWarning As label:
+            Color: =ColorValue("#B42318")
+            Text: ="Self-approval blocked by Separation of Duties policy."
+            Visible: =Lower(ThisItem.requesterEmail) = Lower(nfCurrentUserEmail)
+
+        btnApprove As button:
+            DisplayMode: =If(Lower(ThisItem.requesterEmail) = Lower(nfCurrentUserEmail), DisplayMode.Disabled, DisplayMode.Edit)
+            Fill: =ColorValue("#107C10")
+            Color: =Color.White
+            OnSelect: |-
+                =IfError(
+                    ProcureFlowAPI.DecideRequest(ThisItem.id, {
+                        decision: "APPROVED",
+                        approverEmail: nfCurrentUserEmail,
+                        comment: "Approved in ProcureFlow Canvas App"
+                    });
+                    ClearCollect(colRequests, ProcureFlowAPI.ListRequests({limit: 50}).items);
+                    Notify("Approved " & ThisItem.id, NotificationType.Success),
+                    Notify("Decision blocked: " & FirstError.Message, NotificationType.Error)
+                )
+            Text: ="Approve"
+
+        btnReject As button:
+            DisplayMode: =If(Lower(ThisItem.requesterEmail) = Lower(nfCurrentUserEmail), DisplayMode.Disabled, DisplayMode.Edit)
+            Fill: =ColorValue("#A4262C")
+            Color: =Color.White
+            OnSelect: |-
+                =IfError(
+                    ProcureFlowAPI.DecideRequest(ThisItem.id, {
+                        decision: "REJECTED",
+                        approverEmail: nfCurrentUserEmail,
+                        comment: "Rejected during governance review"
+                    });
+                    ClearCollect(colRequests, ProcureFlowAPI.ListRequests({limit: 50}).items);
+                    Notify("Rejected " & ThisItem.id, NotificationType.Information),
+                    Notify("Decision failed: " & FirstError.Message, NotificationType.Error)
+                )
+            Text: ="Reject"

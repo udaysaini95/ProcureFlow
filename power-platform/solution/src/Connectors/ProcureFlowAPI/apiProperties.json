@@ -1,0 +1,34 @@
+{
+  "properties": {
+    "connectionParameters": {
+      "api_key": {
+        "type": "securestring",
+        "uiDefinition": {
+          "displayName": "Connector API Key",
+          "description": "Service API key stored in Azure Key Vault / Power Platform Connection",
+          "tooltip": "Provide the X-API-Key credential for ProcureFlow Integration API",
+          "constraints": {
+            "tabIndex": 2,
+            "clearText": false,
+            "required": "true"
+          }
+        }
+      }
+    },
+    "iconBrandColor": "#0F6CBD",
+    "capabilities": [],
+    "policyTemplateInstances": [
+      {
+        "templateId": "setheader",
+        "title": "Inject Source Channel Header",
+        "parameters": {
+          "x-ms-apimTemplateParameter.name": "X-Source-Channel",
+          "x-ms-apimTemplateParameter.value": "PowerPlatform-CustomConnector",
+          "x-ms-apimTemplateParameter.existsAction": "override",
+          "x-ms-apimTemplate-policySection": "Request"
+        }
+      }
+    ],
+    "publisher": "ProcureFlow Engineering"
+  }
+}

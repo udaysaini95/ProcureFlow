@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="pf_VpApprovalLimit">
+  <defaultvalue>5000</defaultvalue>
+  <description default="USD threshold above which Finance Controller and VP sequential approvals are required.">
+    <label description="USD threshold triggering Finance + VP approval tier." languagecode="1033" />
+  </description>
+  <displayname default="Finance and VP Approval Threshold (USD)">
+    <label description="Finance and VP Approval Threshold (USD)" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>1</isrequired>
+  <type>100000001</type>
+</environmentvariabledefinition>

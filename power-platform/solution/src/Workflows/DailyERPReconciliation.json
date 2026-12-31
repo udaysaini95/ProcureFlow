@@ -1,0 +1,158 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_teams": {
+        "runtimeSource": "invoker",
+        "connection": {
+          "connectionReferenceLogicalName": "pf_shared_teams"
+        },
+        "api": {
+          "name": "shared_teams"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "pf_ApiBaseUrl": {
+          "defaultValue": "http://localhost:3000",
+          "type": "String",
+          "metadata": {
+            "schemaName": "pf_ApiBaseUrl"
+          }
+        },
+        "pf_ConnectorApiKey": {
+          "defaultValue": "",
+          "type": "SecureString"
+        }
+      },
+      "triggers": {
+        "Recurrence_Daily_0200_UTC": {
+          "type": "Recurrence",
+          "recurrence": {
+            "frequency": "Day",
+            "interval": 1,
+            "timeZone": "UTC",
+            "schedule": {
+              "hours": ["2"],
+              "minutes": [0]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Initialize_varCursor": {
+          "runAfter": {},
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varCursor",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          }
+        },
+        "Initialize_varTotalSynced": {
+          "runAfter": {
+            "Initialize_varCursor": ["Succeeded"]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varTotalSynced",
+                "type": "integer",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "HTTP_Fetch_Approved_Queue": {
+          "runAfter": {
+            "Initialize_varTotalSynced": ["Succeeded"]
+          },
+          "type": "Http",
+          "inputs": {
+            "method": "GET",
+            "uri": "@{parameters('pf_ApiBaseUrl')}/api/v1/requests?status=APPROVED&limit=50",
+            "headers": {
+              "X-API-Key": "@parameters('pf_ConnectorApiKey')",
+              "X-Correlation-ID": "@{concat('pf-batch-', workflow()?['run']?['name'])}"
+            },
+            "retryPolicy": {
+              "type": "exponential",
+              "count": 3,
+              "interval": "PT10S"
+            }
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": ["inputs"]
+            }
+          }
+        },
+        "Condition_Has_Approved_Items": {
+          "runAfter": {
+            "HTTP_Fetch_Approved_Queue": ["Succeeded"]
+          },
+          "type": "If",
+          "expression": {
+            "greater": [
+              "@length(body('HTTP_Fetch_Approved_Queue')?['items'])",
+              0
+            ]
+          },
+          "actions": {
+            "HTTP_Execute_ERP_Reconciliation": {
+              "type": "Http",
+              "inputs": {
+                "method": "POST",
+                "uri": "@{parameters('pf_ApiBaseUrl')}/api/v1/flows/reconcile",
+                "headers": {
+                  "X-API-Key": "@parameters('pf_ConnectorApiKey')",
+                  "X-Correlation-ID": "@{concat('pf-batch-', workflow()?['run']?['name'])}"
+                }
+              }
+            },
+            "Set_varTotalSynced": {
+              "runAfter": {
+                "HTTP_Execute_ERP_Reconciliation": ["Succeeded"]
+              },
+              "type": "SetVariable",
+              "inputs": {
+                "name": "varTotalSynced",
+                "value": "@body('HTTP_Execute_ERP_Reconciliation')?['reconciledCount']"
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          }
+        },
+        "Compose_Daily_Reconciliation_Digest": {
+          "runAfter": {
+            "Condition_Has_Approved_Items": ["Succeeded"]
+          },
+          "type": "Compose",
+          "inputs": {
+            "runDateUtc": "@utcNow()",
+            "reconciledCount": "@variables('varTotalSynced')",
+            "flowRunId": "@workflow()?['run']?['name']"
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

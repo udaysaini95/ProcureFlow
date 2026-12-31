@@ -1,0 +1,362 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_approvals": {
+        "runtimeSource": "invoker",
+        "connection": {
+          "connectionReferenceLogicalName": "pf_shared_approvals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      },
+      "shared_teams": {
+        "runtimeSource": "invoker",
+        "connection": {
+          "connectionReferenceLogicalName": "pf_shared_teams"
+        },
+        "api": {
+          "name": "shared_teams"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "pf_ApiBaseUrl": {
+          "defaultValue": "http://localhost:3000",
+          "type": "String",
+          "metadata": {
+            "schemaName": "pf_ApiBaseUrl"
+          }
+        },
+        "pf_FlowClientSecret": {
+          "defaultValue": "",
+          "type": "SecureString"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text_title": { "title": "RequestTitle", "type": "string" },
+                "text_vendorName": { "title": "VendorName", "type": "string" },
+                "text_vendorEmail": { "title": "VendorEmail", "type": "string" },
+                "text_category": { "title": "Category", "type": "string" },
+                "text_costCenter": { "title": "CostCenter", "type": "string" },
+                "text_requesterEmail": { "title": "RequesterEmail", "type": "string" },
+                "number_amount": { "title": "AmountUSD", "type": "number" },
+                "text_justification": { "title": "Justification", "type": "string" },
+                "boolean_isNewVendor": { "title": "IsNewVendor", "type": "boolean" },
+                "boolean_hasSecurityReview": { "title": "HasSecurityReview", "type": "boolean" }
+              },
+              "required": [
+                "text_title",
+                "text_vendorName",
+                "text_vendorEmail",
+                "text_category",
+                "text_costCenter",
+                "text_requesterEmail",
+                "number_amount",
+                "text_justification"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Initialize_varCorrelationId": {
+          "runAfter": {},
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varCorrelationId",
+                "type": "string",
+                "value": "@{concat('pf-flow-', workflow()?['run']?['name'])}"
+              }
+            ]
+          }
+        },
+        "Initialize_varIdempotencyKey": {
+          "runAfter": {
+            "Initialize_varCorrelationId": ["Succeeded"]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varIdempotencyKey",
+                "type": "string",
+                "value": "@{guid()}"
+              }
+            ]
+          }
+        },
+        "Scope_Try_Submit_And_Route": {
+          "runAfter": {
+            "Initialize_varIdempotencyKey": ["Succeeded"]
+          },
+          "type": "Scope",
+          "actions": {
+            "HTTP_Acquire_OAuth2_Token": {
+              "runAfter": {},
+              "type": "Http",
+              "inputs": {
+                "method": "POST",
+                "uri": "@{parameters('pf_ApiBaseUrl')}/oauth/token",
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded",
+                  "X-Correlation-ID": "@variables('varCorrelationId')"
+                },
+                "body": "grant_type=client_credentials&client_id=power-automate-flow-spn&client_secret=@{encodeUriComponent(parameters('pf_FlowClientSecret'))}&scope=requests.read%20requests.write%20approvals.decide",
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 3,
+                  "interval": "PT5S",
+                  "minimumInterval": "PT2S",
+                  "maximumInterval": "PT30S"
+                }
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": ["inputs", "outputs"]
+                }
+              }
+            },
+            "Parse_JSON_OAuth_Token": {
+              "runAfter": {
+                "HTTP_Acquire_OAuth2_Token": ["Succeeded"]
+              },
+              "type": "ParseJson",
+              "inputs": {
+                "content": "@body('HTTP_Acquire_OAuth2_Token')",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "access_token": { "type": "string" },
+                    "token_type": { "type": "string" },
+                    "expires_in": { "type": "integer" }
+                  }
+                }
+              }
+            },
+            "HTTP_Create_Request_Idempotent": {
+              "runAfter": {
+                "Parse_JSON_OAuth_Token": ["Succeeded"]
+              },
+              "type": "Http",
+              "inputs": {
+                "method": "POST",
+                "uri": "@{parameters('pf_ApiBaseUrl')}/api/v1/requests",
+                "headers": {
+                  "Authorization": "Bearer @{body('Parse_JSON_OAuth_Token')?['access_token']}",
+                  "Content-Type": "application/json",
+                  "Idempotency-Key": "@variables('varIdempotencyKey')",
+                  "X-Correlation-ID": "@variables('varCorrelationId')"
+                },
+                "body": {
+                  "title": "@triggerBody()?['text_title']",
+                  "vendorName": "@triggerBody()?['text_vendorName']",
+                  "vendorEmail": "@triggerBody()?['text_vendorEmail']",
+                  "category": "@triggerBody()?['text_category']",
+                  "costCenter": "@triggerBody()?['text_costCenter']",
+                  "requesterEmail": "@triggerBody()?['text_requesterEmail']",
+                  "amount": "@triggerBody()?['number_amount']",
+                  "currency": "USD",
+                  "justification": "@triggerBody()?['text_justification']",
+                  "isNewVendor": "@coalesce(triggerBody()?['boolean_isNewVendor'], false)",
+                  "hasSecurityReview": "@coalesce(triggerBody()?['boolean_hasSecurityReview'], false)"
+                },
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT5S",
+                  "minimumInterval": "PT2S",
+                  "maximumInterval": "PT1M"
+                }
+              }
+            },
+            "Parse_JSON_Create_Response": {
+              "runAfter": {
+                "HTTP_Create_Request_Idempotent": ["Succeeded"]
+              },
+              "type": "ParseJson",
+              "inputs": {
+                "content": "@body('HTTP_Create_Request_Idempotent')",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string" },
+                        "status": { "type": "string" }
+                      }
+                    },
+                    "evaluation": {
+                      "type": "object",
+                      "properties": {
+                        "approvalTier": { "type": "string" },
+                        "riskLevel": { "type": "string" },
+                        "riskScore": { "type": "integer" },
+                        "requiredApprovers": {
+                          "type": "array",
+                          "items": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "Switch_Approval_Tier": {
+              "runAfter": {
+                "Parse_JSON_Create_Response": ["Succeeded"]
+              },
+              "type": "Switch",
+              "expression": "@body('Parse_JSON_Create_Response')?['evaluation']?['approvalTier']",
+              "cases": {
+                "Case_AUTO_APPROVED": {
+                  "case": "AUTO_APPROVED",
+                  "actions": {
+                    "Teams_Notify_Auto_Approved": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_teams",
+                          "operationId": "PostMessageToConversation",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+                        },
+                        "parameters": {
+                          "poster": "Flow bot",
+                          "location": "Chat with Flow bot",
+                          "body/recipient": "@triggerBody()?['text_requesterEmail']",
+                          "body/messageBody": "Request @{body('Parse_JSON_Create_Response')?['request']?['id']} was auto-approved (low risk, within threshold)."
+                        }
+                      }
+                    }
+                  }
+                },
+                "Case_MANAGER_SINGLE": {
+                  "case": "MANAGER_SINGLE",
+                  "actions": {
+                    "Start_And_Wait_Manager_Approval": {
+                      "type": "OpenApiConnectionWebhook",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_approvals",
+                          "operationId": "StartAndWaitForAnApproval",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+                        },
+                        "parameters": {
+                          "approvalType": "Basic",
+                          "WebhookApprovalCreationInput/title": "Approve Purchase @{body('Parse_JSON_Create_Response')?['request']?['id']} - @{triggerBody()?['text_title']}",
+                          "WebhookApprovalCreationInput/assignedTo": "@{first(body('Parse_JSON_Create_Response')?['evaluation']?['requiredApprovers'])}",
+                          "WebhookApprovalCreationInput/details": "Vendor: @{triggerBody()?['text_vendorName']} | Amount: $@{triggerBody()?['number_amount']} | Risk: @{body('Parse_JSON_Create_Response')?['evaluation']?['riskLevel']}"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "default": {
+                "actions": {
+                  "Foreach_Sequential_MultiTier_Approvers": {
+                    "type": "Foreach",
+                    "foreach": "@body('Parse_JSON_Create_Response')?['evaluation']?['requiredApprovers']",
+                    "runtimeConfiguration": {
+                      "concurrency": {
+                        "repetitions": 1
+                      }
+                    },
+                    "actions": {
+                      "Start_And_Wait_Tier_Approval": {
+                        "type": "OpenApiConnectionWebhook",
+                        "inputs": {
+                          "host": {
+                            "connectionName": "shared_approvals",
+                            "operationId": "StartAndWaitForAnApproval",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+                          },
+                          "parameters": {
+                            "approvalType": "Basic",
+                            "WebhookApprovalCreationInput/title": "[@{body('Parse_JSON_Create_Response')?['evaluation']?['approvalTier']}] @{body('Parse_JSON_Create_Response')?['request']?['id']}",
+                            "WebhookApprovalCreationInput/assignedTo": "@items('Foreach_Sequential_MultiTier_Approvers')",
+                            "WebhookApprovalCreationInput/details": "Sequential approval required. Correlation ID: @{variables('varCorrelationId')}"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Scope_Catch_Error_Handler": {
+          "runAfter": {
+            "Scope_Try_Submit_And_Route": ["Failed", "TimedOut", "Skipped"]
+          },
+          "type": "Scope",
+          "actions": {
+            "Respond_Error_To_PowerApp": {
+              "type": "Response",
+              "kind": "PowerApp",
+              "inputs": {
+                "statusCode": 500,
+                "body": {
+                  "status": "FAILED",
+                  "correlationId": "@variables('varCorrelationId')",
+                  "message": "Workflow failed during API integration. Incident logged for Platform Ops."
+                }
+              }
+            },
+            "Terminate_Failed": {
+              "runAfter": {
+                "Respond_Error_To_PowerApp": ["Succeeded"]
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "code": "PROCUREFLOW_INTEGRATION_ERROR",
+                  "message": "See correlation ID @{variables('varCorrelationId')}"
+                }
+              }
+            }
+          }
+        },
+        "Respond_Success_To_PowerApp": {
+          "runAfter": {
+            "Scope_Try_Submit_And_Route": ["Succeeded"]
+          },
+          "type": "Response",
+          "kind": "PowerApp",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "requestId": "@body('Parse_JSON_Create_Response')?['request']?['id']",
+              "approvalTier": "@body('Parse_JSON_Create_Response')?['evaluation']?['approvalTier']",
+              "correlationId": "@variables('varCorrelationId')"
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}
